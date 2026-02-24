@@ -1,0 +1,483 @@
+openapi: "3.0.3"
+info:
+  title: ContractGuard Sample API
+  description: >
+    Sample API routes that ContractGuard monitors. These routes intentionally
+    include both correct and intentionally "driftable" endpoints for demonstration.
+  version: "1.0.0"
+
+paths:
+  /api/users:
+    get:
+      summary: List all users
+      operationId: listUsers
+      tags: [Users]
+      responses:
+        "200":
+          description: A list of users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, total]
+                additionalProperties: false
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+                  total:
+                    type: integer
+
+  /api/users/{user_id}:
+    get:
+      summary: Get a single user
+      operationId: getUser
+      tags: [Users]
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: A single user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/products:
+    get:
+      summary: List products
+      operationId: listProducts
+      tags: [Products]
+      responses:
+        "200":
+          description: Product list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products]
+                additionalProperties: false
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Product"
+
+  /api/orders:
+    post:
+      summary: Create an order
+      operationId: createOrder
+      tags: [Orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, product_ids]
+              properties:
+                user_id:
+                  type: integer
+                product_ids:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/orders/{order_id}:
+    get:
+      summary: Get an order
+      operationId: getOrder
+      tags: [Orders]
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: An order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+
+  # Demo drift routes — monitored so drift shows as FAIL (not unchecked)
+  /api/users/drifted:
+    get:
+      summary: Drifted user endpoint (demo)
+      operationId: getDriftedUser
+      tags: [Users]
+      responses:
+        "200":
+          description: Should match User schema but intentionally drifts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /api/products/drifted:
+    get:
+      summary: Drifted products endpoint (demo)
+      operationId: getDriftedProducts
+      tags: [Products]
+      responses:
+        "200":
+          description: Should match product list but intentionally drifts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products]
+                additionalProperties: false
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Product"
+
+  # ContractGuard internal API — not monitored by the interceptor
+  /api/cg/logs:
+    get:
+      summary: Get request logs
+      operationId: getLogs
+      tags: [ContractGuard]
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: endpoint
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pass, fail, all]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RequestLog"
+                  total:
+                    type: integer
+
+  /api/cg/stats:
+    get:
+      summary: Get dashboard stats
+      operationId: getStats
+      tags: [ContractGuard]
+      responses:
+        "200":
+          description: Aggregate stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /api/cg/drift-events:
+    get:
+      summary: Get drift events
+      operationId: getDriftEvents
+      tags: [ContractGuard]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of drift events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DriftEvent"
+
+  /api/cg/alert-rules:
+    get:
+      summary: List alert rules
+      operationId: listAlertRules
+      tags: [ContractGuard]
+      responses:
+        "200":
+          description: Alert rules
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AlertRule"
+    post:
+      summary: Create alert rule
+      operationId: createAlertRule
+      tags: [ContractGuard]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRuleCreate"
+      responses:
+        "201":
+          description: Created rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRule"
+
+  /api/cg/alert-rules/{rule_id}/resolve:
+    post:
+      summary: Resolve a triggered alert rule
+      operationId: resolveAlertRule
+      tags: [ContractGuard]
+      parameters:
+        - name: rule_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Rule resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRule"
+
+  /api/cg/demo/trigger-drift:
+    post:
+      summary: Trigger a demo drift for testing
+      operationId: triggerDemoDrift
+      tags: [ContractGuard]
+      responses:
+        "200":
+          description: Demo drift triggered
+
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, username, email, role, created_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [admin, user, viewer]
+        created_at:
+          type: string
+          format: date-time
+
+    Product:
+      type: object
+      required: [id, name, price_cents, in_stock]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        price_cents:
+          type: integer
+        in_stock:
+          type: boolean
+        category:
+          type: string
+
+    Order:
+      type: object
+      required: [id, user_id, product_ids, status, total_cents, created_at]
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        product_ids:
+          type: array
+          items:
+            type: integer
+        status:
+          type: string
+          enum: [pending, confirmed, shipped, delivered, cancelled]
+        total_cents:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      additionalProperties: false
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+
+    RequestLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        endpoint:
+          type: string
+        method:
+          type: string
+        status_code:
+          type: integer
+        validation_status:
+          type: string
+          enum: [pass, fail, unchecked]
+        response_time_ms:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        drift_event_id:
+          type: integer
+          nullable: true
+
+    DriftEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        endpoint:
+          type: string
+        method:
+          type: string
+        status_code:
+          type: integer
+        diff:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiffItem"
+        created_at:
+          type: string
+          format: date-time
+
+    DiffItem:
+      type: object
+      properties:
+        field:
+          type: string
+        issue:
+          type: string
+          enum: [missing_required, wrong_type, extra_field, wrong_format]
+        expected:
+          type: string
+        received:
+          type: string
+
+    DashboardStats:
+      type: object
+      properties:
+        total_requests:
+          type: integer
+        drift_count:
+          type: integer
+        pass_rate:
+          type: number
+        endpoints_monitored:
+          type: integer
+        active_alert_rules:
+          type: integer
+        triggered_alert_rules:
+          type: integer
+
+    AlertRule:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        endpoint:
+          type: string
+        threshold:
+          type: integer
+        window_minutes:
+          type: integer
+        state:
+          type: string
+          enum: [active, triggered, resolved]
+        triggered_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    AlertRuleCreate:
+      type: object
+      required: [name, endpoint, threshold, window_minutes]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        endpoint:
+          type: string
+        threshold:
+          type: integer
+          minimum: 1
+        window_minutes:
+          type: integer
+          minimum: 1
